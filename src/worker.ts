@@ -165,6 +165,11 @@ const orcaCli: { file: string; args: string[] } = (() => {
   if (proc.env.ORCA_CLI) return { file: proc.env.ORCA_CLI, args: [] }
   const script = proc.argv[1] && path.join(path.dirname(proc.argv[1]), '..', 'cli', 'index.js')
   if (script && fs.existsSync(script)) return { file: proc.execPath, args: [script] }
+  const resources = proc.env.ORCA_APP_RESOURCES_PATH
+  const bundled = resources && (windows ? ['orca.cmd'] : ['orca-ide', 'orca'])
+    .map((name) => path.join(resources, 'bin', name))
+    .find((file) => fs.existsSync(file))
+  if (bundled) return { file: bundled, args: [] }
   return { file: windows ? 'orca.cmd' : 'orca', args: [] }
 })()
 
