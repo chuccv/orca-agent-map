@@ -96,9 +96,11 @@ h2 {
 h2::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: var(--c); box-shadow: 0 0 8px var(--c); }
 h2 em { font-style: normal; font-weight: 700; padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, var(--c) 18%, transparent); letter-spacing: 0; }
 .row { display: flex; gap: 12px; justify-content: safe center; align-items: flex-start; }
-.row.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(190px, 320px)); grid-auto-flow: row dense; align-items: start; }
+.row.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(var(--min), 320px)); grid-auto-flow: row dense; align-items: start; }
 .row.grid .card { width: 100%; justify-self: center; }
-.row .card { min-width: 190px; }
+.row .card { min-width: var(--min); }
+body { --min: 260px; }
+body.compact { --min: 220px; }
 .row .meta { flex-wrap: wrap; }
 
 .card {
