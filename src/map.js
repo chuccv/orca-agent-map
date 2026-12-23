@@ -11,12 +11,13 @@ const prefs = (() => {
 })()
 let filter = prefs.filter ?? 'all'
 let pinned = new Set(prefs.pinned ?? [])
+let order = prefs.order ?? []
 let query = ''
 const search = document.getElementById('q')
 
 function savePrefs() {
   try {
-    localStorage.setItem(PREFS, JSON.stringify({ filter, zoom, lang, bell, compact, barHidden, pinned: [...pinned] }))
+    localStorage.setItem(PREFS, JSON.stringify({ filter, zoom, lang, bell, compact, barHidden, order, pinned: [...pinned] }))
   } catch {}
 }
 
@@ -269,7 +270,6 @@ const plain = (s) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const RANK = { need: 0, working: 1, done: 2 }
 const haystack = (n) => `${n.title} ${n.repo} ${n.workspace} ${n.role} ${n.message ?? ''}`.toLowerCase()
 
 function el(tag, cls, text) {
@@ -486,27 +486,49 @@ function render() {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const nodes = map.nodes
     .filter((n) => (MATCH[filter] ?? MATCH.all)(n) && words.every((w) => haystack(n).includes(w)))
-    .sort(
-      (a, b) =>
-        RANK[stateClass(a.state)] - RANK[stateClass(b.state)] ||
-        (stateClass(a.state) === 'need' ? a.since - b.since : 0) ||
-        (a.taskId ?? '~').localeCompare(b.taskId ?? '~') ||
-        b.since - a.since
-    )
   const visibleIds = new Set(map.nodes.map((n) => n.id))
+  const known = new Set(order)
+  const added = map.nodes
+    .filter((n) => !known.has(n.id))
+    .sort((a, b) => (a.taskId ?? '~').localeCompare(b.taskId ?? '~') || a.since - b.since)
+  if (added.length || (map.terminals && order.some((id) => !visibleIds.has(id)))) {
+    order = [...order.filter((id) => !map.terminals || visibleIds.has(id)), ...added.map((n) => n.id)]
+    savePrefs()
+  }
+  nodes.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   if (map.terminals && [...pinned].some((id) => !visibleIds.has(id))) {
     pinned = new Set([...pinned].filter((id) => visibleIds.has(id)))
     savePrefs()
   }
   const lane = (n) => (pinned.has(n.id) ? 0 : n.tier)
+  const tasksIn = (tier) => new Set(nodes.filter((n) => lane(n) === tier && n.taskId).map((n) => n.taskId))
+  const inQa = tasksIn(2)
+  const inDev = tasksIn(1)
+  const paired = [...new Set(nodes.map((n) => n.taskId))].filter((id) => inDev.has(id) && inQa.has(id))
+  const fits = Math.floor(((innerWidth - 28) / zoom - 14) / 212)
+  const aligned = paired.length > 0 && paired.length + Number(nodes.some((n) => lane(n) && !paired.includes(n.taskId))) <= fits
+  const free = Math.max(1, fits - paired.length)
+  let cols = paired.length
   for (const sec of board.querySelectorAll('section')) {
     const tier = Number(sec.dataset.tier)
     const row = sec.querySelector('.row')
     const mine = nodes.filter((n) => lane(n) === tier).sort((a, b) => (tier ? 0 : a.tier - b.tier))
-    row.replaceChildren(...mine.map(card))
+    const cards = mine.map(card)
+    if (tier && aligned) {
+      let loose = 0
+      mine.forEach((n, i) => {
+        const at = paired.indexOf(n.taskId)
+        const col = at < 0 ? paired.length + 1 + (loose++ % free) : at + 1
+        cards[i].style.gridColumn = col
+        cols = Math.max(cols, col)
+      })
+    }
+    row.classList.toggle('grid', Boolean(tier && aligned))
+    row.replaceChildren(...cards)
     sec.querySelector('h2 em').textContent = mine.length
     sec.hidden = mine.length === 0
   }
+  board.style.setProperty('--cols', cols)
   const empty = document.getElementById('empty')
   empty.hidden = nodes.length > 0
   empty.textContent = map.nodes.length ? t.noMatch : t.none
@@ -572,7 +594,7 @@ function setZoom(z) {
   board.style.zoom = zoom
   zoomLabel.textContent = `${Math.round(zoom * 100)}%`
   savePrefs()
-  drawWires()
+  render()
 }
 
 function fit() {
@@ -791,6 +813,7 @@ addEventListener('keydown', (e) => {
 })
 
 new ResizeObserver(drawWires).observe(board)
+addEventListener('resize', render)
 setInterval(() => {
   for (const s of board.querySelectorAll('.ago')) s.textContent = ago(Number(s.dataset.since))
   for (const q of board.querySelectorAll('.quiet')) updateQuiet(q)

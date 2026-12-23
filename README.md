@@ -4,7 +4,7 @@ An [Orca](https://onorca.dev) plugin that puts every coding agent across your wo
 
 ![Agent Map](docs/demo.png)
 
-- **Who needs you, and for how long.** Needs-you cards glow and sort oldest wait first.
+- **Who needs you, and for how long.** Needs-you cards glow. Cards keep their place when states or messages change; a new agent is added at the end.
 - **Who is stuck.** A running agent with no activity for 10 minutes gets a dashed amber border and a `quiet 12m` chip.
 - **What each one finished.** The card shows the last message; hover shows the first lines, with markdown tables rendered as tables.
 - **What you have not read yet.** Done / needs-you cards you have not opened since they changed carry a `new` badge, and a `new` tile filters them.
@@ -17,7 +17,7 @@ An [Orca](https://onorca.dev) plugin that puts every coding agent across your wo
 
 ## Lanes
 
-The **Repository roles** setting (`notes=BRAIN, e2e-tests=QA`) decides the lane of every agent in a listed repository. In other repositories the tab title prefix decides: `DEV` / `REVIEW` / `RELEASE` → Dev / Review, `QA` → QA, else Dev. Only a listed repository puts an agent in the Brain lane.
+The **Repository roles** setting (`notes=BRAIN, e2e-tests=QA`) decides the lane of every agent in a listed repository. In other repositories the tab title prefix decides: `DEV` / `REVIEW` / `RELEASE` → Dev / Review, `QA` → QA, else Dev. A `BRAIN` title → Brain only while no repository is set to `BRAIN`; after that, only listed repositories are in the Brain lane.
 
 ## Where it shows
 

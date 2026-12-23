@@ -65,7 +65,9 @@ const rawAgentId = (a: RawAgent, i: number): string =>
   a.terminalId ?? (a.sessionId ? `session:${a.sessionId}` : `${a.workspaceId}#${i}`)
 
 function roleOf(title: string, repo: string, repoRoles: Record<string, string>): string {
-  return repoRoles[repo] ?? /^(QA|DEV|REVIEW|RELEASE)\b/i.exec(title)?.[1].toUpperCase() ?? 'DEV'
+  const titled = /^(QA|DEV|REVIEW|BRAIN|RELEASE)\b/i.exec(title)?.[1].toUpperCase()
+  const outsideBrain = titled === 'BRAIN' && Object.values(repoRoles).includes('BRAIN')
+  return repoRoles[repo] ?? (outsideBrain ? 'DEV' : (titled ?? 'DEV'))
 }
 
 export function parseStatus(lines: string[]): AgentStatus | null {

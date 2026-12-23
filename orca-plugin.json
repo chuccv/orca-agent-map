@@ -40,7 +40,7 @@
       {
         "key": "repoRoles",
         "title": "Repository roles",
-        "description": "Lane for every agent in a repository, as repo=ROLE pairs separated by commas, e.g. notes=BRAIN, e2e-tests=QA. Elsewhere the tab title prefix (DEV, REVIEW, RELEASE, QA) decides, else Dev. Only a listed repository can be BRAIN.",
+        "description": "Lane for every agent in a repository, as repo=ROLE pairs separated by commas, e.g. notes=BRAIN, e2e-tests=QA. Elsewhere the tab title prefix (DEV, REVIEW, RELEASE, QA) decides, else Dev. A BRAIN title counts only while no repository is set to BRAIN.",
         "type": "string",
         "default": ""
       }

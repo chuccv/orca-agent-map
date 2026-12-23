@@ -120,6 +120,7 @@ test('the repository role beats the tab title, and only a repository can make a 
     agent('r', 'REVIEW x', 'shop')
   ], ROLES)
   assert.deepEqual(map.nodes.map((n) => n.role), ['DEV', 'BRAIN', 'QA', 'REVIEW'])
+  assert.equal(buildMap([agent('o', 'BRAIN x', 'shop')], parseRepoRoles('e2e=QA')).nodes[0].role, 'BRAIN')
 })
 
 test('repo roles setting maps untitled agents, ignores bad pairs', () => {
