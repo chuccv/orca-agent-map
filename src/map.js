@@ -505,25 +505,24 @@ function render() {
   const inQa = tasksIn(2)
   const inDev = tasksIn(1)
   const paired = [...new Set(nodes.map((n) => n.taskId))].filter((id) => inDev.has(id) && inQa.has(id))
-  const fits = Math.floor(((innerWidth - 28) / zoom - 14) / 212)
-  const aligned = paired.length > 0 && paired.length + Number(nodes.some((n) => lane(n) && !paired.includes(n.taskId))) <= fits
-  const free = Math.max(1, fits - paired.length)
   let cols = paired.length
   for (const sec of board.querySelectorAll('section')) {
     const tier = Number(sec.dataset.tier)
     const row = sec.querySelector('.row')
     const mine = nodes.filter((n) => lane(n) === tier).sort((a, b) => (tier ? 0 : a.tier - b.tier))
     const cards = mine.map(card)
-    if (tier && aligned) {
-      let loose = 0
+    if (tier && paired.length) {
+      const taken = new Set()
+      let loose = paired.length
       mine.forEach((n, i) => {
         const at = paired.indexOf(n.taskId)
-        const col = at < 0 ? paired.length + 1 + (loose++ % free) : at + 1
+        const col = at < 0 || taken.has(at) ? ++loose : at + 1
+        taken.add(at)
         cards[i].style.gridColumn = col
         cols = Math.max(cols, col)
       })
     }
-    row.classList.toggle('grid', Boolean(tier && aligned))
+    row.classList.toggle('grid', Boolean(tier && paired.length))
     row.replaceChildren(...cards)
     sec.querySelector('h2 em').textContent = mine.length
     sec.hidden = mine.length === 0
@@ -594,12 +593,15 @@ function setZoom(z) {
   board.style.zoom = zoom
   zoomLabel.textContent = `${Math.round(zoom * 100)}%`
   savePrefs()
-  render()
+  drawWires()
 }
 
 function fit() {
   const r = board.getBoundingClientRect()
-  setZoom(Math.min(1.5 / zoom, (innerHeight - r.top - 12) / r.height) * zoom)
+  board.style.width = 'min-content'
+  const wide = (innerWidth - 28) / board.getBoundingClientRect().width
+  board.style.width = ''
+  setZoom(Math.min(1.5 / zoom, (innerHeight - r.top - 12) / r.height, wide) * zoom)
 }
 
 document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1))
@@ -813,7 +815,6 @@ addEventListener('keydown', (e) => {
 })
 
 new ResizeObserver(drawWires).observe(board)
-addEventListener('resize', render)
 setInterval(() => {
   for (const s of board.querySelectorAll('.ago')) s.textContent = ago(Number(s.dataset.since))
   for (const q of board.querySelectorAll('.quiet')) updateQuiet(q)
