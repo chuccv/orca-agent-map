@@ -505,24 +505,38 @@ function render() {
   const inQa = tasksIn(2)
   const inDev = tasksIn(1)
   const paired = [...new Set(nodes.map((n) => n.taskId))].filter((id) => inDev.has(id) && inQa.has(id))
-  let cols = paired.length
+  const min = compact ? 220 : 260
+  const room = (document.documentElement.clientWidth - 28) / zoom - 26
+  const fits = Math.max(1, Math.floor((room + 12) / (min + 12)))
+  const aligned = paired.length > 0 && paired.length <= fits
+  const spare = (tier) => nodes.filter((n) => lane(n) === tier).length - tasksIn(tier).size
+  const loners = (tier) => spare(tier) + [...tasksIn(tier)].filter((id) => !paired.includes(id)).length
+  const cols = Math.min(fits, paired.length + Math.max(loners(1), loners(2)))
   for (const sec of board.querySelectorAll('section')) {
     const tier = Number(sec.dataset.tier)
     const row = sec.querySelector('.row')
     const mine = nodes.filter((n) => lane(n) === tier).sort((a, b) => (tier ? 0 : a.tier - b.tier))
     const cards = mine.map(card)
-    if (tier && paired.length) {
+    if (tier && aligned) {
       const taken = new Set()
-      let loose = paired.length
+      const loose = []
       mine.forEach((n, i) => {
         const at = paired.indexOf(n.taskId)
-        const col = at < 0 || taken.has(at) ? ++loose : at + 1
+        if (at < 0 || taken.has(at)) return loose.push(cards[i])
         taken.add(at)
-        cards[i].style.gridColumn = col
-        cols = Math.max(cols, col)
+        cards[i].style.gridColumn = at + 1
       })
+      const beside = cols - paired.length
+      const extra = Math.ceil(Math.max(0, loose.length - beside) / cols)
+      const main = tier === 1 ? extra + 1 : 1
+      for (const c of cards) c.style.gridRow = main
+      loose.slice(beside).forEach((c, i) => {
+        c.style.gridRow = (tier === 1 ? 1 : 2) + Math.floor(i / cols)
+        c.style.gridColumn = (i % cols) + 1
+      })
+      loose.slice(0, beside).forEach((c, i) => (c.style.gridColumn = paired.length + 1 + i))
     }
-    row.classList.toggle('grid', Boolean(tier && paired.length))
+    row.classList.toggle('grid', Boolean(tier && aligned))
     row.replaceChildren(...cards)
     sec.querySelector('h2 em').textContent = mine.length
     sec.hidden = mine.length === 0
@@ -593,15 +607,12 @@ function setZoom(z) {
   board.style.zoom = zoom
   zoomLabel.textContent = `${Math.round(zoom * 100)}%`
   savePrefs()
-  drawWires()
+  render()
 }
 
 function fit() {
   const r = board.getBoundingClientRect()
-  board.style.width = 'min-content'
-  const wide = (innerWidth - 28) / board.getBoundingClientRect().width
-  board.style.width = ''
-  setZoom(Math.min(1.5 / zoom, (innerHeight - r.top - 12) / r.height, wide) * zoom)
+  setZoom(Math.min(1.5 / zoom, (innerHeight - r.top - 12) / r.height) * zoom)
 }
 
 document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1))
@@ -612,7 +623,7 @@ document.getElementById('view').addEventListener('click', () => {
   compact = !compact
   savePrefs()
   applyLang()
-  drawWires()
+  render()
 })
 document.getElementById('bell').addEventListener('click', () => {
   bell = !bell
@@ -815,6 +826,7 @@ addEventListener('keydown', (e) => {
 })
 
 new ResizeObserver(drawWires).observe(board)
+addEventListener('resize', render)
 setInterval(() => {
   for (const s of board.querySelectorAll('.ago')) s.textContent = ago(Number(s.dataset.since))
   for (const q of board.querySelectorAll('.quiet')) updateQuiet(q)
