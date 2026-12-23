@@ -108,8 +108,18 @@ test('a brain agent owning the task replaces the hub link', () => {
     agent('b', 'Brain', 'brain'),
     agent('bt', 'BRAIN APP-PayFix', 'brain'),
     agent('q', 'QA APP-PayFix (Payment fix)', 'e2e')
-  ])
+  ], ROLES)
   assert.deepEqual(map.edges, [{ from: 'bt', to: 'q', kind: 'task' }])
+})
+
+test('the repository role beats the tab title, and only a repository can make a Brain', () => {
+  const map = buildMap([
+    agent('o', 'BRAIN omnibus-spec', 'shop'),
+    agent('d', 'DEV notes', 'brain'),
+    agent('q', 'DEV rerun', 'e2e'),
+    agent('r', 'REVIEW x', 'shop')
+  ], ROLES)
+  assert.deepEqual(map.nodes.map((n) => n.role), ['DEV', 'BRAIN', 'QA', 'REVIEW'])
 })
 
 test('repo roles setting maps untitled agents, ignores bad pairs', () => {

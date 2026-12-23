@@ -17,7 +17,7 @@ An [Orca](https://onorca.dev) plugin that puts every coding agent across your wo
 
 ## Lanes
 
-The lane comes from the tab title prefix: `BRAIN` → Brain, `DEV` / `REVIEW` / `RELEASE` → Dev / Review, `QA` → QA. Titles without a prefix use the **Repository roles** setting (`notes=BRAIN, e2e-tests=QA`), else Dev.
+The **Repository roles** setting (`notes=BRAIN, e2e-tests=QA`) decides the lane of every agent in a listed repository. In other repositories the tab title prefix decides: `DEV` / `REVIEW` / `RELEASE` → Dev / Review, `QA` → QA, else Dev. Only a listed repository puts an agent in the Brain lane.
 
 ## Where it shows
 
