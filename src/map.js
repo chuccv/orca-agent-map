@@ -505,7 +505,7 @@ function render() {
   const inQa = tasksIn(2)
   const inDev = tasksIn(1)
   const paired = [...new Set(nodes.map((n) => n.taskId))].filter((id) => inDev.has(id) && inQa.has(id))
-  const min = compact ? 220 : 260
+  const min = compact ? 220 : 250
   const room = (document.documentElement.clientWidth - 28) / zoom - 26
   const fits = Math.max(1, Math.floor((room + 12) / (min + 12)))
   const aligned = paired.length > 0 && paired.length <= fits
@@ -527,11 +527,9 @@ function render() {
         cards[i].style.gridColumn = at + 1
       })
       const beside = cols - paired.length
-      const extra = Math.ceil(Math.max(0, loose.length - beside) / cols)
-      const main = tier === 1 ? extra + 1 : 1
-      for (const c of cards) c.style.gridRow = main
+      for (const c of cards) c.style.gridRow = 1
       loose.slice(beside).forEach((c, i) => {
-        c.style.gridRow = (tier === 1 ? 1 : 2) + Math.floor(i / cols)
+        c.style.gridRow = 2 + Math.floor(i / cols)
         c.style.gridColumn = (i % cols) + 1
       })
       loose.slice(0, beside).forEach((c, i) => (c.style.gridColumn = paired.length + 1 + i))

@@ -99,7 +99,7 @@ h2 em { font-style: normal; font-weight: 700; padding: 0 6px; border-radius: 6px
 .row.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 320px)); align-items: start; }
 .row.grid .card { width: 100%; justify-self: center; }
 .row .card { min-width: min(var(--min), 100%); }
-body { --min: 260px; }
+body { --min: 250px; }
 body.compact { --min: 220px; }
 .row .meta { flex-wrap: wrap; }
 
