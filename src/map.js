@@ -778,6 +778,9 @@ function openTerm(n) {
   termOpen.textContent = t.termOpen
   termInput.placeholder = t.termSend
   termOut.textContent = '…'
+  const root = document.documentElement
+  if (innerWidth > root.clientWidth) root.style.scrollbarGutter = 'stable'
+  root.style.overflow = 'hidden'
   term.hidden = termBackdrop.hidden = false
   termInput.focus()
   pullTerm().then(() => (termOut.scrollTop = termOut.scrollHeight))
@@ -789,6 +792,7 @@ function closeTerm() {
   clearInterval(termTimer)
   termNode = null
   term.hidden = termBackdrop.hidden = true
+  document.documentElement.style.overflow = document.documentElement.style.scrollbarGutter = ''
 }
 
 termClose.addEventListener('click', closeTerm)

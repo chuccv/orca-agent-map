@@ -191,7 +191,7 @@ body.compact, .card.mini { --min: 220px; }
 .term-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .45); }
 .term-backdrop[hidden], .term[hidden] { display: none; }
 .term {
-  position: fixed; z-index: 61; inset: 5vh 5vw; display: flex; flex-direction: column;
+  position: fixed; z-index: 61; inset: 5vh 8px; display: flex; flex-direction: column;
   background: var(--orca-background); color: var(--orca-foreground);
   border: 1px solid var(--orca-border); border-radius: 14px; overflow: hidden;
   box-shadow: 0 24px 64px -16px rgb(0 0 0 / .7);
