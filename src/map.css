@@ -100,7 +100,7 @@ h2 em { font-style: normal; font-weight: 700; padding: 0 6px; border-radius: 6px
 .row.grid .card { width: 100%; justify-self: center; }
 .row .card { min-width: min(var(--min), 100%); }
 body { --min: 250px; }
-body.compact { --min: 220px; }
+body.compact, .card.mini { --min: 220px; }
 .row .meta { flex-wrap: wrap; }
 
 .card {
@@ -132,7 +132,7 @@ body.compact { --min: 220px; }
 .card.unread::after {
   content: attr(data-new); position: absolute; top: 10px; right: 10px; padding: 1px 7px; border-radius: 999px;
   font: 800 10px/16px var(--orca-font-sans); letter-spacing: .04em; color: #111; background: var(--s);
-  box-shadow: 0 0 10px -2px var(--s);
+  box-shadow: 0 0 10px -2px var(--s); animation: pulse 1.2s infinite;
 }
 .pin { display: flex; flex: none; color: var(--BRAIN); filter: drop-shadow(0 0 4px var(--BRAIN)); }
 .card[data-role="BRAIN"] { --r: var(--BRAIN); }
@@ -221,9 +221,9 @@ body.compact { --min: 220px; }
 #hideBar[aria-pressed="true"] { color: var(--BRAIN); background: color-mix(in srgb, var(--BRAIN) 18%, transparent); }
 .card.ring { animation: ring 1s ease-out 3; }
 @keyframes ring { 0% { box-shadow: 0 0 0 0 var(--s); } 100% { box-shadow: 0 0 0 14px transparent; } }
-body.compact .usage, body.compact .msg, body.compact .repo { display: none; }
-body.compact .card { flex-basis: 200px; max-width: 260px; padding: 9px 12px 8px; }
-body.compact .avatar { width: 36px; height: 36px; }
-body.compact .title { font-size: 14px; -webkit-line-clamp: 1; }
-body.compact .meta { margin-top: 4px; justify-content: flex-end; }
+body.compact .usage, body.compact .msg, body.compact .repo, .card.mini .usage, .card.mini .msg, .card.mini .repo { display: none; }
+body.compact .card, .row .card.mini { flex-basis: 200px; max-width: 260px; padding: 9px 12px 8px; }
+body.compact .avatar, .card.mini .avatar { width: 36px; height: 36px; }
+body.compact .title, .card.mini .title { font-size: 14px; -webkit-line-clamp: 1; }
+body.compact .meta, .card.mini .meta { margin-top: 4px; justify-content: flex-end; }
 #view { min-width: 44px; }

@@ -12,8 +12,9 @@ An [Orca](https://onorca.dev) plugin that puts every coding agent across your wo
 - **Cost and context.** If your Claude Code statusline prints `◆ model | N% | $cost`, each card shows model, context % (amber ≥60, red ≥80), cost and running sub-agents; the header shows today's spend (ccusage).
 - **Today's spend.** If [ccusage](https://github.com/ryoppippi/ccusage) is installed (PATH or `~/.bun/bin`), a `today` tile shows Claude spend and a `tokens` tile the token total since midnight across every session, closed ones and sub-agents included (re-read every 2 minutes). The open-sessions tile only shows when it differs.
 - **Task links.** Agents whose tab titles share a task ID (`ABC-SomeTask`) are wired by lane. A task also hangs (dotted) under the brain/orchestrator Claude session that ran `orca agent launch` with that ID in the command. Claude sessions that sent each other a message (`SendMessage`) are wired too, matched by the sender's name, read from the Claude transcripts.
-- **Terminal peek.** Shift+click a card: its latest output, live, with an input that sends a line + Enter. Click a card to jump to its terminal.
-- Search (`/`), status filters, compact / full view, always-hidden header, zoom (Ctrl + wheel), Vietnamese / English.
+- **Shrink one card.** Shift+click a card to keep only its name and state; Shift+click again to restore it. It restores itself when the agent finishes or needs you again.
+- **Terminal peek.** Ctrl+click (Cmd+click on macOS) a card: its latest output, live, with an input that sends a line + Enter. Click a card to jump to its terminal.
+- Search (`F`, `Ctrl+F` or `/`; `Esc` clears), status filters, compact / full view, always-hidden header, zoom (Ctrl + wheel), Vietnamese / English.
 
 ## Lanes
 

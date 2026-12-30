@@ -12,12 +12,13 @@ const prefs = (() => {
 let filter = prefs.filter ?? 'all'
 let pinned = new Set(prefs.pinned ?? [])
 let order = prefs.order ?? []
+let collapsed = new Map(Object.entries(prefs.collapsed ?? {}))
 let query = ''
 const search = document.getElementById('q')
 
 function savePrefs() {
   try {
-    localStorage.setItem(PREFS, JSON.stringify({ filter, zoom, lang, bell, compact, barHidden, order, pinned: [...pinned] }))
+    localStorage.setItem(PREFS, JSON.stringify({ filter, zoom, lang, bell, compact, barHidden, order, pinned: [...pinned], collapsed: Object.fromEntries(collapsed) }))
   } catch {}
 }
 
@@ -50,8 +51,8 @@ const STR = {
     stat: { all: 'tất cả', need: 'cần bạn', working: 'đang chạy', done: 'xong', failed: 'thất bại', unread: 'mới' },
     noMatch: 'Không agent nào khớp bộ lọc. Esc để xoá.',
     none: 'Không có agent nào đang mở.',
-    search: 'Tìm task, tên, repo…  ( / )',
-    keys: '/ tìm · mũi tên di chuyển · Enter mở terminal · Shift+click xem nhanh terminal · chuột phải ghim lên Top agent · Esc xoá lọc',
+    search: 'Tìm task, tên, repo…  ( F )',
+    keys: 'F, Ctrl+F hoặc / tìm · mũi tên di chuyển · Enter mở terminal · Shift+click thu nhỏ / mở lại card · Ctrl+click xem nhanh terminal · chuột phải ghim lên Top agent · Esc xoá lọc',
     termOpen: 'Mở terminal',
     termImage: '[ảnh — Mở terminal để xem]',
     today: 'hôm nay',
@@ -64,7 +65,7 @@ const STR = {
     tokensTitle: 'Tổng token Claude từ 0h hôm nay (input + output + cache write + cache read), mọi phiên kể cả sub-agent, theo ccusage',
     ctxTitle: 'Mức dùng context window',
     subs: 'sub-agent',
-    peekMore: 'Shift+click để xem đầy đủ',
+    peekMore: 'Ctrl+click để xem đầy đủ',
     bellOn: 'Chuông đang bật: kêu khi agent xong hoặc cần bạn. Bấm để tắt',
     viewCompact: 'Gọn',
     viewFull: 'Đủ',
@@ -88,8 +89,8 @@ const STR = {
     stat: { all: 'all', need: 'needs you', working: 'working', done: 'done', failed: 'failed', unread: 'new' },
     noMatch: 'No agent matches the filter. Esc to clear.',
     none: 'No agents open.',
-    search: 'Search task, name, repo…  ( / )',
-    keys: '/ search · arrows move · Enter opens terminal · Shift+click peeks the terminal · right-click pins to Top agent · Esc clears filters',
+    search: 'Search task, name, repo…  ( F )',
+    keys: 'F, Ctrl+F or / search · arrows move · Enter opens terminal · Shift+click shrinks / restores a card · Ctrl+click peeks the terminal · right-click pins to Top agent · Esc clears filters',
     termOpen: 'Open terminal',
     termImage: '[image — open the terminal to see it]',
     today: 'today',
@@ -102,7 +103,7 @@ const STR = {
     tokensTitle: 'Claude tokens since midnight (input + output + cache write + cache read) across every session, sub-agents included, from ccusage',
     ctxTitle: 'Context window used',
     subs: 'sub-agents',
-    peekMore: 'Shift+click for the full text',
+    peekMore: 'Ctrl+click for the full text',
     bellOn: 'Bell on: rings when an agent finishes or needs you. Click to mute',
     viewCompact: 'Compact',
     viewFull: 'Full',
@@ -327,6 +328,7 @@ function card(n) {
   }
   if (n.outcome === 'failure') b.classList.add('failed')
   if (unread(n)) b.classList.add('unread')
+  if (collapsed.has(n.id)) b.classList.add('mini')
   b.dataset.new = t.new
   const meta = el('div', 'meta')
   meta.append(el('span', 'repo', n.repo), state)
@@ -351,7 +353,16 @@ function card(n) {
   })
   b.addEventListener('click', (e) => {
     markSeen([n])
-    if (e.shiftKey && n.terminalId) {
+    if (e.shiftKey) {
+      if (!compact) {
+        collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.set(n.id, n.since)
+        savePrefs()
+      }
+      hidePeek()
+      render()
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && n.terminalId) {
       hidePeek()
       openTerm(n)
       return
@@ -414,7 +425,7 @@ function blocks(text) {
 }
 
 function showPeek(n, b, delay = 350) {
-  if (compact) return
+  if (compact || collapsed.has(n.id)) return
   clearTimeout(peekTimer)
   peekTimer = setTimeout(() => {
     const head = el('div', 'peek-head')
@@ -498,6 +509,15 @@ function render() {
   nodes.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   if (map.terminals && [...pinned].some((id) => !visibleIds.has(id))) {
     pinned = new Set([...pinned].filter((id) => visibleIds.has(id)))
+    savePrefs()
+  }
+  const byId = new Map(map.nodes.map((n) => [n.id, n]))
+  const expired = [...collapsed].filter(([id, since]) => {
+    const n = byId.get(id)
+    return n ? n.state !== 'working' && n.since !== since : map.terminals
+  })
+  if (expired.length) {
+    for (const [id] of expired) collapsed.delete(id)
     savePrefs()
   }
   const lane = (n) => (pinned.has(n.id) ? 0 : n.tier)
@@ -803,11 +823,14 @@ addEventListener('keydown', (e) => {
     if (barHidden) floatBar(false)
     return
   }
-  if (e.target === search) return
-  if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
+  const mod = e.ctrlKey || e.metaKey
+  const findKey = e.key.toLowerCase() === 'f' && !e.altKey && !e.shiftKey
+  if (e.target === search && !(mod && findKey)) return
+  if (findKey || (e.key === '/' && !mod)) {
     e.preventDefault()
     if (barHidden) floatBar(true)
     search.focus()
+    search.select()
     return
   }
   if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.metaKey) {
