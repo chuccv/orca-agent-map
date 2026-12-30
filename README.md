@@ -11,14 +11,14 @@ An [Orca](https://onorca.dev) plugin that puts every coding agent across your wo
 - **Bell.** A chime when an agent finishes (2 notes) or needs you (3 notes). Mute with the bell button.
 - **Cost and context.** If your Claude Code statusline prints `◆ model | N% | $cost`, each card shows model, context % (amber ≥60, red ≥80), cost and running sub-agents; the header shows today's spend (ccusage).
 - **Today's spend.** If [ccusage](https://github.com/ryoppippi/ccusage) is installed (PATH or `~/.bun/bin`), a `today` tile shows Claude spend and a `tokens` tile the token total since midnight across every session, closed ones and sub-agents included (re-read every 2 minutes). The open-sessions tile only shows when it differs.
-- **Task links.** Agents whose tab titles share a task ID (`ABC-SomeTask`) are wired by lane. A task also hangs (dotted) under the brain/orchestrator Claude session that ran `orca agent launch` with that ID in the command. Claude sessions that sent each other a message (`SendMessage`) are wired too, matched by the sender's name, read from the Claude transcripts.
+- **Task links.** Agents whose tab titles share a task ID (`ABC-SomeTask`) are wired by lane. A task also hangs (dotted) under any Claude session that ran `orca agent launch` with that ID in the command. Claude sessions that sent each other a message (`SendMessage`) are wired too, matched by the sender's name, read from the Claude transcripts.
 - **Shrink one card.** Shift+click a card to keep only its name and state; Shift+click again to restore it. It restores itself when the agent finishes or needs you again.
 - **Terminal peek.** Ctrl+click (Cmd+click on macOS) a card: its latest output, live, with an input that sends a line + Enter. Click a card to jump to its terminal.
 - Search (`F`, `Ctrl+F` or `/`; `Esc` clears), status filters, compact / full view, always-hidden header, zoom (Ctrl + wheel), Vietnamese / English.
 
 ## Lanes
 
-The **Repository roles** setting (`notes=BRAIN, e2e-tests=QA`) decides the lane of every agent in a listed repository. In other repositories the tab title prefix decides: `DEV` / `REVIEW` / `RELEASE` → Dev / Review, `QA` → QA, else Dev. A `BRAIN` title → Brain only while no repository is set to `BRAIN`; after that, only listed repositories are in the Brain lane.
+The **Repository roles** setting (`notes=BRAIN, e2e-tests=QA`) decides the lane of every agent in a listed repository. In other repositories the tab title prefix decides: `DEV` / `REVIEW` / `RELEASE` → Dev / Review, `QA` → QA, else Dev. Any other capitalised word right before a task ID (`BA ABC-SomeTask`) is a role too, with its own colour, in the Dev / Review lane. **Role lanes** (`BA=DEV, PM=BRAIN`) moves a role to another lane. A `BRAIN` title → Brain only while no repository is set to `BRAIN`; after that, only listed repositories are in the Brain lane.
 
 ## Where it shows
 
@@ -40,9 +40,9 @@ Orca lists the access it asks for before you approve:
 | `workspace:write` | focus an agent's terminal when you click its card |
 | `terminal:read` | statusline (cost, context) and the terminal peek |
 | `terminal:send` | the peek's input line; only sends what you type there |
-| `settings:own` | the two settings above |
+| `settings:own` | the settings above |
 
-The worker refreshes at most every 5 seconds.
+Agent state changes and terminals closed in the focused workspace show at once; terminals closed in other workspaces within about a second. Messages, cost and context refresh at most every 2 seconds.
 
 ## Develop
 

@@ -17,10 +17,13 @@ export type RawAgent = {
 }
 
 const ROLE_TIER: Record<string, number> = { BRAIN: 0, DEV: 1, REVIEW: 1, RELEASE: 1, QA: 2 }
-const MIN_GAP_MS = 5000
+const ROLE_NAME_RE = /^[A-Z][A-Z0-9]{1,11}$/
+const MIN_GAP_MS = 2000
+const WATCH_MS = 300
 const POLL_MS = 10000
 const TODAY_GAP_MS = 120000
 const TASK_RE =/\b([A-Z][A-Z0-9]{1,5}-[A-Za-z][A-Za-z0-9]{1,15})\b/
+const TITLE_ROLE_RE = new RegExp(`^([A-Z][A-Z0-9]{1,11})\\s+${TASK_RE.source}`)
 const MAIL_RE = /^(?:Another Claude session sent a message:\n)?<cross-session-message [^>]*from-name="([^"]+)"/
 const NAME_FIELD: Record<string, string> = { 'ai-title': 'aiTitle', 'agent-name': 'agentName', 'custom-title': 'customTitle' }
 const LAUNCH_RE = /(?:^|[\n;&|(]\s*)orca agent launch\s+(?!--help)/
@@ -51,21 +54,32 @@ export function parseTranscript(text: string, mail: Mail): void {
   }
 }
 
+const parsePairs = (text: string): string[][] =>
+  text.split(/[,\n]/).map((pair) => pair.split('=').map((x) => x.trim()))
+
 export function parseRepoRoles(text: string): Record<string, string> {
   return Object.fromEntries(
-    text
-      .split(/[,\n]/)
-      .map((pair) => pair.split('=').map((x) => x.trim()))
-      .filter(([repo, role]) => repo && role && role.toUpperCase() in ROLE_TIER)
+    parsePairs(text)
+      .filter(([repo, role]) => repo && role && ROLE_NAME_RE.test(role.toUpperCase()))
       .map(([repo, role]) => [repo, role.toUpperCase()])
+  )
+}
+
+export function parseRoleLanes(text: string): Record<string, number> {
+  return Object.fromEntries(
+    parsePairs(text)
+      .map((pair) => pair.map((x) => x.toUpperCase()))
+      .filter(([role, lane]) => ROLE_NAME_RE.test(role) && lane in ROLE_TIER)
+      .map(([role, lane]) => [role, ROLE_TIER[lane]])
   )
 }
 
 const rawAgentId = (a: RawAgent, i: number): string =>
   a.terminalId ?? (a.sessionId ? `session:${a.sessionId}` : `${a.workspaceId}#${i}`)
 
-function roleOf(title: string, repo: string, repoRoles: Record<string, string>): string {
-  const titled = /^(QA|DEV|REVIEW|BRAIN|RELEASE)\b/i.exec(title)?.[1].toUpperCase()
+function roleOf(title: string, repo: string, repoRoles: Record<string, string>, tiers: Record<string, number>): string {
+  const known = new RegExp(`^(${Object.keys(tiers).join('|')})\\b`, 'i')
+  const titled = (known.exec(title) ?? TITLE_ROLE_RE.exec(title))?.[1].toUpperCase()
   const outsideBrain = titled === 'BRAIN' && Object.values(repoRoles).includes('BRAIN')
   return repoRoles[repo] ?? (outsideBrain ? 'DEV' : (titled ?? 'DEV'))
 }
@@ -87,11 +101,13 @@ export function parseStatus(lines: string[]): AgentStatus | null {
 export function buildMap(
   raw: RawAgent[],
   repoRoles: Record<string, string> = {},
-  mail: Map<string, Mail> = new Map()
+  mail: Map<string, Mail> = new Map(),
+  roleLanes: Record<string, number> = {}
 ): AgentMap {
+  const roleTier = { ...ROLE_TIER, ...roleLanes }
   const nodes: MapNode[] = raw.map((a, i) => {
     const title = a.title?.trim() || a.agent || 'agent'
-    const role = roleOf(title, a.repo, repoRoles)
+    const role = roleOf(title, a.repo, repoRoles, roleTier)
     return {
       id: rawAgentId(a, i),
       terminalId: a.terminalId,
@@ -103,7 +119,7 @@ export function buildMap(
       state: a.state,
       since: a.stateStartedAt,
       role,
-      tier: ROLE_TIER[role] ?? 1,
+      tier: roleTier[role] ?? 1,
       taskId: TASK_RE.exec(title)?.[1] ?? null,
       outcome: a.state === 'done' ? (a.outcome ?? null) : null,
       message: a.message?.trim() || null,
@@ -118,11 +134,10 @@ export function buildMap(
     if (!n.taskId) continue
     groups.set(n.taskId, [...(groups.get(n.taskId) ?? []), n])
   }
-  const brains = nodes.filter((n) => n.tier === 0 && !n.taskId)
 
   for (const [taskId, group] of groups) {
     const idRe = new RegExp(`\\b${taskId}\\b`, 'i')
-    const hubs = brains.filter((b) => [...(mail.get(b.id)?.launches ?? [])].some((cmd) => idRe.test(cmd)))
+    const hubs = nodes.filter((b) => !group.includes(b) && [...(mail.get(b.id)?.launches ?? [])].some((cmd) => idRe.test(cmd)))
     const tiers = [...new Set(group.map((n) => n.tier))].sort()
     for (let t = 0; t + 1 < tiers.length; t++) {
       for (const a of group.filter((n) => n.tier === tiers[t]))
@@ -148,13 +163,36 @@ export function buildMap(
   return {
     nodes,
     edges,
-    counts: {
-      working: nodes.filter((n) => n.state === 'working').length,
-      need: nodes.filter((n) => n.state === 'blocked' || n.state === 'waiting').length,
-      done: nodes.filter((n) => n.state === 'done').length,
-      failed: nodes.filter((n) => n.outcome === 'failure').length
-    }
+    counts: countStates(nodes)
   }
+}
+
+const countStates = (nodes: MapNode[]): AgentMap['counts'] => ({
+  working: nodes.filter((n) => n.state === 'working').length,
+  need: nodes.filter((n) => n.state === 'blocked' || n.state === 'waiting').length,
+  done: nodes.filter((n) => n.state === 'done').length,
+  failed: nodes.filter((n) => n.outcome === 'failure').length
+})
+
+export function withoutTerminals(map: AgentMap, closed: Set<string>): AgentMap {
+  const nodes = map.nodes.filter((n) => !n.terminalId || !closed.has(n.terminalId))
+  const ids = new Set(nodes.map((n) => n.id))
+  return {
+    ...map,
+    nodes,
+    edges: map.edges.filter((e) => ids.has(e.from) && ids.has(e.to)),
+    counts: countStates(nodes),
+    terminals: map.terminals?.filter((id) => !closed.has(id)) ?? map.terminals
+  }
+}
+
+export function withState(map: AgentMap, terminalId: string, state: AgentState, since: number, outcome: string | null): AgentMap {
+  const nodes = map.nodes.map((n) =>
+    n.terminalId === terminalId && n.state !== state
+      ? { ...n, state, since, outcome: state === 'done' ? outcome : null, activeAt: Date.now() }
+      : n
+  )
+  return { ...map, nodes, counts: countStates(nodes) }
 }
 
 const proc = (globalThis as any).process
@@ -409,6 +447,7 @@ async function collect(
 
 export default function activate(orca: OrcaWorkerApi): void {
   let timer: ReturnType<typeof setTimeout> | undefined
+  let timerDue = 0
   const outcomes = new Map<string, string>()
   const starts = new Map<string, Start>()
 
@@ -434,7 +473,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   const refresh = async (): Promise<AgentMap> => {
     const { raw, terminals } = await collect(orca, outcomes, starts)
     const repoRoles = parseRepoRoles(String((await orca.settings.get('repoRoles')) ?? ''))
-    const draft = buildMap(raw, repoRoles)
+    const roleLanes = parseRoleLanes(String((await orca.settings.get('roleLanes')) ?? ''))
+    const draft = buildMap(raw, repoRoles, new Map(), roleLanes)
     const sessionOf = new Map(draft.nodes.map((n, i) => [n.id, raw[i].sessionId]))
     const links = claudeSessions(raw.flatMap((a) => (a.sessionId ? [a.sessionId] : [])))
     const mail = new Map<string, Mail>()
@@ -461,7 +501,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         mail.set(n.id, m)
       })
     )
-    const map = buildMap(raw, repoRoles, mail)
+    const map = buildMap(raw, repoRoles, mail, roleLanes)
     await Promise.all(map.nodes.map(async (n) => (n.status = await readStatus(n))))
     const open = new Set(raw.flatMap((a) => a.terminalId ? [a.terminalId] : a.sessionId ? [`session:${a.sessionId}`] : []))
     for (const cache of [starts, statuses, outcomes]) for (const id of cache.keys()) if (!open.has(id)) cache.delete(id)
@@ -488,20 +528,64 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   let last = 0
-  const schedule = (): void => {
-    if (timer) return
+  let running = false
+  let again: number | null = null
+  let current: AgentMap | null = null
+  let patches = 0
+  const publish = (map: AgentMap): void => {
+    current = map
+    const json = JSON.stringify(map)
+    if (json === posted) return
+    posted = json
+    Promise.resolve(orca.panels.post('map.changed', map)).catch((e) => orca.log(`post: ${String(e)}`))
+  }
+  const patch = (change: (map: AgentMap) => AgentMap): void => {
+    if (!current) return
+    patches++
+    publish(change(current))
+  }
+  const schedule = (gap = MIN_GAP_MS): void => {
+    if (running) {
+      again = Math.min(gap, again ?? gap)
+      return
+    }
+    const due = Math.max(Date.now() + 100, last + gap)
+    if (timer && due >= timerDue) return
+    clearTimeout(timer)
+    timerDue = due
     timer = setTimeout(() => {
+      timer = undefined
+      running = true
       last = Date.now()
+      const before = patches
       refresh()
         .then((map) => {
-          const json = JSON.stringify(map)
-          if (json === posted) return
-          posted = json
-          return orca.panels.post('map.changed', map)
+          if (patches === before) publish(map)
+          else again = 0
         })
         .catch((e) => orca.log(`refresh: ${String(e)}`))
-        .finally(() => (timer = undefined))
-    }, Math.max(300, last + MIN_GAP_MS - Date.now()))
+        .finally(() => {
+          running = false
+          if (again === null) return
+          const gap = again
+          again = null
+          schedule(gap)
+        })
+    }, due - Date.now())
+  }
+
+  let shape = ''
+  const watchTerminals = async (): Promise<void> => {
+    try {
+      const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
+      const next = workspaces.map((w) => `${w.id}:${w.status?.terminalCount ?? ''}`).join('\n')
+      if (shape && next !== shape) schedule(0)
+      shape = next
+    } catch (e) {
+      orca.log(`watch: ${String(e)}`)
+    } finally {
+      setTimeout(watchTerminals, WATCH_MS)
+    }
   }
 
   orca.panels.handle('map.get', () => refresh())
@@ -548,7 +632,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   orca.settings.onDidChange(({ key }) => {
     if (key === 'mapFile') openTab().catch((e) => orca.log(`open tab: ${String(e)}`))
-    if (key === 'repoRoles') schedule()
+    if (key === 'repoRoles' || key === 'roleLanes') schedule()
   })
   openTab().catch((e) => orca.log(`open tab: ${String(e)}`))
 
@@ -556,10 +640,24 @@ export default function activate(orca: OrcaWorkerApi): void {
     const outcome = e.mainAgent?.outcome
     if (e.terminalId && outcome && e.state === 'done') outcomes.set(e.terminalId, outcome)
     else if (e.terminalId) outcomes.delete(e.terminalId)
+    const node = current?.nodes.find((n) => n.terminalId === e.terminalId)
+    if (e.terminalId && node && node.state !== e.state)
+      patch((map) => withState(map, e.terminalId!, e.state, e.mainAgent?.stateStartedAt ?? e.receivedAt, outcome ?? null))
     schedule()
   })
-  orca.events.on('workspace.created', schedule)
-  orca.events.on('workspace.removed', schedule)
-  setInterval(schedule, POLL_MS)
+  orca.events.on('workspace.created', () => schedule(0))
+  orca.events.on('workspace.removed', () => schedule(0))
+  let focused: { workspaceId?: string; terminals: string[] } | null = null
+  orca.events.on('workspace.changed', ({ context }) => {
+    const next = context && { workspaceId: context.workspaceId, terminals: context.terminals.map((x) => x.id) }
+    if (next && focused?.workspaceId === next.workspaceId) {
+      const closed = new Set(focused.terminals.filter((id) => !next.terminals.includes(id)))
+      if (current?.nodes.some((n) => n.terminalId && closed.has(n.terminalId))) patch((map) => withoutTerminals(map, closed))
+    }
+    focused = next
+    schedule(0)
+  })
+  setInterval(() => schedule(), POLL_MS)
+  watchTerminals()
   schedule()
 }

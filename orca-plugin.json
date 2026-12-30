@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "agent-map",
   "name": "Agent Map",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "description": "Every agent across your workspaces on one map: who needs you, who is stuck, what each finished, cost and context, task links, terminal peek.",
   "engines": {
     "orca": ">=1.4.300"
@@ -40,7 +40,14 @@
       {
         "key": "repoRoles",
         "title": "Repository roles",
-        "description": "Lane for every agent in a repository, as repo=ROLE pairs separated by commas, e.g. notes=BRAIN, e2e-tests=QA. Elsewhere the tab title prefix (DEV, REVIEW, RELEASE, QA) decides, else Dev. A BRAIN title counts only while no repository is set to BRAIN.",
+        "description": "Lane for every agent in a repository, as repo=ROLE pairs separated by commas, e.g. notes=BRAIN, e2e-tests=QA, ux=BA. Any role name works. Elsewhere the tab title prefix (DEV, REVIEW, RELEASE, QA, one from Role lanes, or any capitalised word right before a task ID) decides, else Dev. A BRAIN title counts only while no repository is set to BRAIN.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "roleLanes",
+        "title": "Role lanes",
+        "description": "Lane for each role, as ROLE=LANE pairs separated by commas, e.g. BA=DEV, PM=BRAIN. LANE is BRAIN (Top agent), DEV (Dev / Review) or QA. A role listed here is also recognised at the start of any tab title. Unlisted new roles go to Dev / Review.",
         "type": "string",
         "default": ""
       }
@@ -64,7 +71,8 @@
     "events": [
       { "on": "agent.status.changed" },
       { "on": "workspace.created" },
-      { "on": "workspace.removed" }
+      { "on": "workspace.removed" },
+      { "on": "workspace.changed" }
     ]
   },
   "capabilities": [

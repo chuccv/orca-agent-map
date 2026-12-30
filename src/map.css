@@ -8,6 +8,7 @@
   --REVIEW: #f472b6;
   --RELEASE: #fb923c;
   --QA: #2dd4bf;
+  --role-l: 70%;
   font-family: var(--orca-font-sans);
   color: var(--orca-foreground);
   background:
@@ -16,7 +17,7 @@
     var(--orca-background);
   min-height: 100%;
 }
-html.light { --working: #16a34a; --need: #d97706; --BRAIN: #9333ea; --DEV: #2563eb; --REVIEW: #db2777; --RELEASE: #ea580c; --QA: #0d9488; }
+html.light { --working: #16a34a; --need: #d97706; --BRAIN: #9333ea; --DEV: #2563eb; --REVIEW: #db2777; --RELEASE: #ea580c; --QA: #0d9488; --role-l: 36%; }
 body { margin: 0; padding: 14px; font-size: 14px; }
 
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
@@ -104,7 +105,6 @@ body.compact, .card.mini { --min: 220px; }
 .row .meta { flex-wrap: wrap; }
 
 .card {
-  --r: var(--DEV);
   --s: var(--done);
   position: relative; z-index: 3; overflow: hidden;
   flex: 1 1 240px; max-width: 320px; box-sizing: border-box; padding: 12px 14px 10px;
@@ -135,10 +135,6 @@ body.compact, .card.mini { --min: 220px; }
   box-shadow: 0 0 10px -2px var(--s); animation: pulse 1.2s infinite;
 }
 .pin { display: flex; flex: none; color: var(--BRAIN); filter: drop-shadow(0 0 4px var(--BRAIN)); }
-.card[data-role="BRAIN"] { --r: var(--BRAIN); }
-.card[data-role="REVIEW"] { --r: var(--REVIEW); }
-.card[data-role="RELEASE"] { --r: var(--RELEASE); }
-.card[data-role="QA"] { --r: var(--QA); }
 
 .card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
 .card > .avatar { grid-column: 1; grid-row: 1 / span 3; }

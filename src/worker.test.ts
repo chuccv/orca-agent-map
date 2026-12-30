@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
-import { buildMap, mapCliAgentRows, newMail, parseRepoRoles, parseStatus, parseTranscript, relativeIn, stableSince, todayUsage, type RawAgent } from './worker'
+import { buildMap, mapCliAgentRows, newMail, parseRepoRoles, parseRoleLanes, parseStatus, parseTranscript, relativeIn, stableSince, todayUsage, withoutTerminals, withState, type RawAgent } from './worker'
 
-const ROLES = parseRepoRoles('brain=BRAIN, e2e = qa, junk=NOPE, =DEV')
+const ROLES = parseRepoRoles('brain=BRAIN, e2e = qa, junk=no pe!, =DEV')
 
 const agent = (terminalId: string, title: string, repo: string, state: RawAgent['state'] = 'working'): RawAgent => ({
   terminalId,
@@ -172,4 +172,41 @@ test('mapFile resolves inside a workspace on POSIX and Windows paths', async () 
   assert.equal(relativeIn('/home/me/notes', '/home/me/notes-2/x.agentmap', posix), null)
   assert.equal(relativeIn('C:\\Users\\me\\notes', 'C:\\Users\\me\\notes\\a\\x.agentmap', win32), 'a/x.agentmap')
   assert.equal(relativeIn('C:\\Users\\me\\notes', 'D:\\x.agentmap', win32), null)
+})
+
+test('a title prefix before a task id is the role, and a non-brain launcher is wired to the task', () => {
+  const map = buildMap([
+    agent('spec', 'Spec reward points', 'shop'),
+    agent('ba', 'BA APP-Refer (Referral)', 'ba-agent')
+  ], ROLES, new Map([['spec', ran('orca agent launch --prompt "APP-Refer"')]]))
+  assert.deepEqual(map.nodes.map((n) => [n.role, n.tier]), [['DEV', 1], ['BA', 1]])
+  assert.deepEqual(map.edges, [{ from: 'spec', to: 'ba', kind: 'hub' }])
+})
+
+test('settings add roles and choose their lane, built-in lanes stay', () => {
+  const lanes = parseRoleLanes('pm=brain, BA=DEV, bad=NOPE, OPS=qa')
+  assert.deepEqual(lanes, { PM: 0, BA: 1, OPS: 2 })
+  const map = buildMap([
+    agent('p', 'PM weekly plan', 'shop'),
+    agent('u', 'Mockup', 'ux'),
+    agent('o', 'OPS APP-Deploy', 'shop'),
+    agent('q', 'QA APP-Deploy', 'shop')
+  ], parseRepoRoles('ux=ba'), new Map(), lanes)
+  assert.deepEqual(map.nodes.map((n) => [n.role, n.tier]), [['PM', 0], ['BA', 1], ['OPS', 2], ['QA', 2]])
+})
+
+test('closing a terminal and a state event update the map without a refresh', () => {
+  const map = { ...buildMap([
+    agent('d', 'DEV APP-Search', 'shop'),
+    agent('q', 'QA APP-Search', 'e2e')
+  ], ROLES), terminals: ['d', 'q', 'shell'] }
+  const closed = withoutTerminals(map, new Set(['q']))
+  assert.deepEqual(closed.nodes.map((n) => n.id), ['d'])
+  assert.deepEqual(closed.edges, [])
+  assert.deepEqual(closed.terminals, ['d', 'shell'])
+  assert.equal(closed.counts.working, 1)
+  const failed = withState(map, 'd', 'done', 5, 'failure')
+  assert.deepEqual([failed.nodes[0].state, failed.nodes[0].since, failed.nodes[0].outcome], ['done', 5, 'failure'])
+  assert.deepEqual(failed.counts, { working: 1, need: 0, done: 1, failed: 1 })
+  assert.equal(map.nodes[0].state, 'working')
 })

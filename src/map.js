@@ -193,6 +193,7 @@ const MATCH = {
 }
 
 const BADGE = { BRAIN: '♛', DEV: '</>', REVIEW: '?', RELEASE: '↑', QA: '✓' }
+const ROLE_HUES = [60, 95, 195, 245, 300]
 const HAIR = ['#2b2118', '#5b3a1e', '#a0522d', '#d9a441', '#1f2937', '#7c2d12', '#e5e7eb']
 const SKIN = ['#f5d0b0', '#e8b48f', '#c98d63', '#8d5a3b', '#f2c9a0']
 
@@ -201,6 +202,9 @@ function hash(s) {
   for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0
   return Math.abs(h)
 }
+
+const roleColor = (role) =>
+  BADGE[role] ? `var(--${role})` : `hsl(${ROLE_HUES[hash(role) % ROLE_HUES.length]} 75% var(--role-l))`
 
 let repoHue = new Map()
 
@@ -233,7 +237,7 @@ function avatar(n) {
     <circle cx="17.3" cy="16" r="1" fill="#1f2937"/><circle cx="22.7" cy="16" r="1" fill="#1f2937"/>
     <path d="${n.state === 'done' ? 'M17.5 19.3 L22.5 19.3' : 'M17.3 18.8 Q20 21.3 22.7 18.8'}" stroke="#1f2937" stroke-width="1" fill="none" stroke-linecap="round"/>
   </svg>`
-  box.append(el('span', 'badge', BADGE[n.role] ?? '•'))
+  box.append(el('span', 'badge', BADGE[n.role] ?? n.role[0]))
   return box
 }
 
@@ -259,7 +263,8 @@ const taskToken = (n) =>
   n.taskId ? (new RegExp(`${n.taskId}(?:\\+[A-Za-z0-9-]+)*`).exec(n.title)?.[0] ?? n.taskId) : null
 
 function shortTitle(n) {
-  let t = n.title.replace(/^(QA|DEV|REVIEW|BRAIN|RELEASE)\s+/i, '')
+  let t = n.title.replace(new RegExp(`^(QA|DEV|REVIEW|BRAIN|RELEASE|${n.role})\\s+`, 'i'), '')
+  if (n.taskId) t = t.replace(new RegExp(`^[A-Z][A-Z0-9]{1,11}\\s+(?=${n.taskId})`), '')
   if (n.taskId) t = t.replace(taskToken(n), '').trim().replace(/^\((.*)\)$/, '$1')
   return t || taskToken(n) || n.title
 }
@@ -310,6 +315,7 @@ function card(n) {
   const b = el('button', `card ${stateClass(n.state)}`)
   b.dataset.id = n.id
   b.dataset.role = n.role
+  b.style.setProperty('--r', roleColor(n.role))
   b.style.setProperty('--a', `hsl(${repoHue.get(n.repo) ?? 0} 65% 60%)`)
   const msg = n.message ? plain(n.message) : ''
   const top = el('div', 'top')
@@ -590,7 +596,7 @@ function drawWires() {
     p.setAttribute('d', side ? `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` : `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2}`)
     const live = !a.classList.contains('done') || !b.classList.contains('done')
     g.setAttribute('class', live ? `${e.kind} live` : e.kind)
-    g.style.setProperty('--c', `var(--${b.dataset.role})`)
+    g.style.setProperty('--c', roleColor(b.dataset.role))
     g.dataset.from = e.from
     g.dataset.to = e.to
     const dot = (x, y) => {
