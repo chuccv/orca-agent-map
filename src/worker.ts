@@ -22,7 +22,7 @@ const MIN_GAP_MS = 2000
 const WATCH_MS = 300
 const POLL_MS = 10000
 const TODAY_GAP_MS = 120000
-const TASK_RE =/\b([A-Z][A-Z0-9]{1,5}-[A-Za-z][A-Za-z0-9]{1,15})\b/
+const TASK_RE = /\b([A-Z][A-Z0-9]{1,5}-[A-Za-z][A-Za-z0-9]{1,15}(?:-(?!r\d+\b)[A-Za-z0-9]+)*)\b/
 const TITLE_ROLE_RE = new RegExp(`^([A-Z][A-Z0-9]{1,11})\\s+${TASK_RE.source}`)
 const MAIL_RE = /^(?:Another Claude session sent a message:\n)?<cross-session-message [^>]*from-name="([^"]+)"/
 const NAME_FIELD: Record<string, string> = { 'ai-title': 'aiTitle', 'agent-name': 'agentName', 'custom-title': 'customTitle' }

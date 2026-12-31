@@ -260,7 +260,7 @@ function ago(ms) {
 }
 
 const taskToken = (n) =>
-  n.taskId ? (new RegExp(`${n.taskId}(?:\\+[A-Za-z0-9-]+)*`).exec(n.title)?.[0] ?? n.taskId) : null
+  n.taskId ? (new RegExp(`${n.taskId}(?:-r\\d+)?(?:\\+[A-Za-z0-9-]+)*`).exec(n.title)?.[0] ?? n.taskId) : null
 
 function shortTitle(n) {
   let t = n.title.replace(new RegExp(`^(QA|DEV|REVIEW|BRAIN|RELEASE|${n.role})\\s+`, 'i'), '')

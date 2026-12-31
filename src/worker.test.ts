@@ -210,3 +210,17 @@ test('closing a terminal and a state event update the map without a refresh', ()
   assert.deepEqual(failed.counts, { working: 1, need: 0, done: 1, failed: 1 })
   assert.equal(map.nodes[0].state, 'working')
 })
+
+test('a task id keeps every segment, so sibling sub-tasks are not wired together and rounds stay on their task', () => {
+  const map = buildMap([
+    agent('d1', 'DEV APP-Wave3-OrderAttributes (Order Attributes)', 'shop'),
+    agent('d2', 'DEV APP-Wave3-GiftWrap (GiftWrap)', 'shop'),
+    agent('q1', 'QA APP-Wave3-OrderAttributes-r2', 'e2e'),
+    agent('q2', 'QA APP-Wave3-GiftWrap (GiftWrap)', 'e2e')
+  ], ROLES)
+  assert.deepEqual(map.nodes.map((n) => n.taskId), ['APP-Wave3-OrderAttributes', 'APP-Wave3-GiftWrap', 'APP-Wave3-OrderAttributes', 'APP-Wave3-GiftWrap'])
+  assert.deepEqual(map.edges, [
+    { from: 'd1', to: 'q1', kind: 'task' },
+    { from: 'd2', to: 'q2', kind: 'task' }
+  ])
+})
